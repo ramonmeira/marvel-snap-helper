@@ -195,54 +195,63 @@ try{const r=localStorage.getItem(KEY);if(r)S=clean(JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(saveOk)say('O navegador não deixou salvar. Use "Salvar backup" antes de fechar.');saveOk=false}};
 const ownSet=()=>new Set([...BASE,...S.jogo,...S.obtidas]);
 const change=fn=>{hist.push(JSON.stringify(S));if(hist.length>100)hist.shift();fn();S.fila=glue(S.fila);save();draw()};
+const rk=id=>S.prio[id]||6;
+// Um conjunto é o par prioridade + nome: o mesmo nome em outra prioridade é outro conjunto.
+const gk=id=>S.grupo[id]?rk(id)+'|'+S.grupo[id]:'';
 // As cartas de um conjunto ficam sempre em sequência na fila, a partir da primeira que aparece.
-const glue=f=>{const out=[],done=new Set();for(const id of f){const g=S.grupo[id];if(!g)out.push(id);else if(!done.has(g)){done.add(g);out.push(...f.filter(x=>S.grupo[x]===g))}}return out};
+const glue=f=>{const out=[],done=new Set();for(const id of f){const g=gk(id);if(!g)out.push(id);else if(!done.has(g)){done.add(g);out.push(...f.filter(x=>gk(x)===g))}}return out};
 let cur=null,mt;const say=t=>{const m=$('#msg');m.textContent=t;m.classList.add('on');clearTimeout(mt);mt=setTimeout(()=>m.classList.remove('on'),2600)};
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 const img=c=>{const i=el('img',{alt:'',loading:'lazy',src:c.imagem_url,draggable:false});i.onerror=()=>i.classList.add('noimg');return i};
 const meta2=c=>el('div',{className:'meta'},'Custo ',el('span',{className:'c',textContent:c.custo}),', poder ',el('span',{className:'p',textContent:c.poder}),', '+(c.origem||'origem desconhecida'));
 const meta=c=>el('div',{className:'meta'},'Custo ',el('span',{className:'c',textContent:c.custo}),', poder ',el('span',{className:'p',textContent:c.poder}),el('br'),(c.origem||'Origem desconhecida')+(c.nota?', nota '+c.nota+' na planilha':''));
 const drop=id=>{S.fila=S.fila.filter(x=>x!==id);S.obtidas=S.obtidas.filter(x=>x!==id)};
-const matesOf=id=>S.grupo[id]?S.fila.filter(x=>x!==id&&S.grupo[x]===S.grupo[id]):[];
+const matesOf=id=>S.grupo[id]?S.fila.filter(x=>x!==id&&gk(x)===gk(id)):[];
 // Fim do conjunto na fila (ou fim da fila, se nenhuma carta dele estiver nela).
 const joinAt=id=>{const m=matesOf(id);return m.length?S.fila.indexOf(m[m.length-1])+1:S.fila.length};
 const place=(id,i)=>{const f=[...S.fila],old=f.indexOf(id),m=matesOf(id),a=m.length?Math.min(...[id,...m].map(x=>f.indexOf(x)).filter(x=>x>-1)):-1,z=a+m.length+(old>-1?1:0);
  const inside=m.length&&i>=a&&i<=z,blk=inside?[id]:[id,...m],L=f.slice(0,i).filter(x=>!blk.includes(x)),R=f.slice(i).filter(x=>!blk.includes(x));
- if(!inside&&L.length&&R.length){const g=S.grupo[L[L.length-1]];if(g&&g===S.grupo[R[0]]){if(old>-1&&old<i)while(R.length&&S.grupo[R[0]]===g)L.push(R.shift());else while(L.length&&S.grupo[L[L.length-1]]===g)R.unshift(L.pop())}}
+ if(!inside&&L.length&&R.length){const g=gk(L[L.length-1]);if(g&&g===gk(R[0])){if(old>-1&&old<i)while(R.length&&gk(R[0])===g)L.push(R.shift());else while(L.length&&gk(L[L.length-1])===g)R.unshift(L.pop())}}
  S.obtidas=S.obtidas.filter(x=>x!==id);S.fila=[...L,...blk,...R];return !inside&&m.length>0&&old>-1};
 const put=(id,i)=>{let b;change(()=>{b=place(id,i)});
  if(b)say(M.get(id).nome+' e o resto do conjunto '+S.grupo[id]+' mudaram de posição')};
-const step=(id,d)=>{const f=[...S.fila],i=f.indexOf(id),j=i+d;if(j<0||j>=f.length)return false;const run=k=>{const g=S.grupo[f[k]];let a=k,z=k;if(g){while(a>0&&S.grupo[f[a-1]]===g)a--;while(z<f.length-1&&S.grupo[f[z+1]]===g)z++}return[a,z]};
+const step=(id,d)=>{const f=[...S.fila],i=f.indexOf(id),j=i+d;if(j<0||j>=f.length)return false;const run=k=>{const g=gk(f[k]);let a=k,z=k;if(g){while(a>0&&gk(f[a-1])===g)a--;while(z<f.length-1&&gk(f[z+1])===g)z++}return[a,z]};
  const[a,z]=run(i);if(j>=a&&j<=z){f.splice(i,1);f.splice(j,0,id)}else{const[b,y]=run(j),s=Math.min(a,b),e=Math.max(z,y),A=f.slice(a,z+1),B=f.slice(b,y+1);f.splice(s,e-s+1,...(d<0?[...A,...B]:[...B,...A]))}
  change(()=>{S.fila=f});return true};
-// Ao entrar num conjunto, a carta vai para o fim dele; o conjunto não sai do lugar.
-const setG=(id,g)=>{if((S.grupo[id]||'')===g)return;if(g)S.grupo[id]=g;else delete S.grupo[id];
- if(g&&S.fila.includes(id)&&matesOf(id).length){S.fila=S.fila.filter(x=>x!==id);S.fila.splice(joinAt(id),0,id)}};
-const rate=c=>{const b=[1,2,3,4,5].map(v=>{const x=el('button',{textContent:v,title:v===1?'1: prioridade máxima':v===5?'5: sem prioridade':'Prioridade '+v,onclick:()=>change(()=>{if(S.prio[c.id]===v)delete S.prio[c.id];else S.prio[c.id]=v})});x.dataset.v=v;return x});
+// Muda prioridade e nome do conjunto de uma carta. Ao entrar num conjunto, ela vai para o fim dele, que não sai do lugar;
+// se só a prioridade mudou e não há conjunto para receber a carta, ela fica ao lado do que deixou.
+const setK=(id,p,g)=>{const k0=gk(id),p0=rk(id),g0=S.grupo[id]||'',old=matesOf(id);
+ if(p<6)S.prio[id]=p;else delete S.prio[id];if(g)S.grupo[id]=g;else delete S.grupo[id];
+ if(!g||gk(id)===k0||!S.fila.includes(id))return;
+ const at=matesOf(id).length?null:g===g0&&old.length?old:0;if(at===0)return;
+ S.fila=S.fila.filter(x=>x!==id);S.fila.splice(at?(p>p0?S.fila.indexOf(at[at.length-1])+1:S.fila.indexOf(at[0])):joinAt(id),0,id)};
+const rate=c=>{const b=[1,2,3,4,5].map(v=>{const x=el('button',{textContent:v,title:v===1?'1: prioridade máxima':v===5?'5: sem prioridade':'Prioridade '+v,onclick:()=>change(()=>setK(c.id,S.prio[c.id]===v?6:v,S.grupo[c.id]))});x.dataset.v=v;return x});
  const n=el('div',{className:'pr'},el('span',{textContent:'Prioridade'}),...b);n.setAttribute('role','group');n.setAttribute('aria-label','Prioridade de '+c.nome);return n};
 const showRate=(n,id)=>n.querySelectorAll('.pr button').forEach(b=>b.setAttribute('aria-pressed',S.prio[id]===+b.dataset.v));
 const groups=()=>[...new Set(Object.values(S.grupo))].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
 const REN='\u0001';
-// Troca o nome em todas as cartas do conjunto, inclusive nas que você já tem e só o trazem na nota da planilha.
-const rename=(g,t)=>{const v=(t||'').trim().slice(0,30);if(!v||v===g)return false;
- if(groups().includes(v)&&!confirm('Já existe um conjunto chamado "'+v+'". Juntar os dois?'))return false;
- const own=ownSet();change(()=>{for(const c of C)if(S.grupo[c.id]===g||(!S.grupo[c.id]&&own.has(c.id)&&/^A\d$/.test(c.nota)&&c.nota===g))S.grupo[c.id]=v});
- say('Conjunto '+g+' agora se chama '+v);return true};
-const nameBox=g=>{const h=el('button',{textContent:g,title:'Renomear conjunto'});h.setAttribute('aria-label','Renomear conjunto '+g);
+// Prioridade e conjunto de uma carta; as que você já tem podem trazê-los só na nota da planilha.
+const prOf=(c,own)=>S.prio[c.id]||(own.has(c.id)&&PN[c.nota])||6,grOf=(c,own)=>S.grupo[c.id]||(own.has(c.id)&&/^A\d$/.test(c.nota)?c.nota:'');
+const pn=p=>p<6?'prioridade '+p:'sem prioridade';
+// Troca o nome só do conjunto dessa prioridade.
+const rename=(g,p,t)=>{const v=(t||'').trim().slice(0,30);if(!v||v===g)return false;
+ const own=ownSet(),of=n=>C.filter(c=>grOf(c,own)===n&&prOf(c,own)===p);
+ if(of(v).length&&!confirm('Já existe um conjunto chamado "'+v+'" ('+pn(p)+'). Juntar os dois?'))return false;
+ change(()=>{for(const c of of(g))S.grupo[c.id]=v});
+ say('Conjunto '+g+' ('+pn(p)+') agora se chama '+v);return true};
+const nameBox=(g,p)=>{const h=el('button',{textContent:g,title:'Renomear conjunto'});h.setAttribute('aria-label','Renomear conjunto '+g+', '+pn(p));
  h.onclick=()=>{const i=el('input',{value:g,maxLength:30});i.setAttribute('aria-label','Novo nome do conjunto '+g);let done=false;const hd=h.closest('header'),dg=hd&&hd.draggable;if(hd)hd.draggable=false;
-  const end=ok=>{if(done)return;done=true;if(!(ok&&rename(g,i.value))&&i.isConnected){if(hd)hd.draggable=dg;i.replaceWith(h)}};
+  const end=ok=>{if(done)return;done=true;if(!(ok&&rename(g,p,i.value))&&i.isConnected){if(hd)hd.draggable=dg;i.replaceWith(h)}};
   i.onkeydown=e=>{if(e.key==='Enter')end(true);else if(e.key==='Escape')end(false)};i.onblur=()=>end(true);h.replaceWith(i);i.focus();i.select()};return h};
 const grp=c=>{const x=el('select');x.setAttribute('aria-label','Conjunto de '+c.nome);
- x.onchange=()=>{let v=x.value;if(v===REN){const g=S.grupo[c.id];if(!rename(g,prompt('Novo nome do conjunto '+g+' (vale para todas as cartas dele):',g)))showG(x.parentNode,c.id);return}if(v==='+'){v=(prompt('Nome do novo conjunto (cartas que você só usaria juntas):')||'').trim().slice(0,30);if(!v){showG(x.parentNode,c.id);return}}
-  change(()=>setG(c.id,v))};return el('div',{className:'gr'},'Conjunto',x)};
+ x.onchange=()=>{let v=x.value;if(v===REN){const g=S.grupo[c.id];if(!rename(g,rk(c.id),prompt('Novo nome do conjunto '+g+' ('+pn(rk(c.id))+'):',g)))showG(x.parentNode,c.id);return}if(v==='+'){v=(prompt('Nome do novo conjunto (cartas que você só usaria juntas):')||'').trim().slice(0,30);if(!v){showG(x.parentNode,c.id);return}}
+  change(()=>setK(c.id,rk(c.id),v))};return el('div',{className:'gr'},'Conjunto',x)};
 const showG=(n,id)=>{const x=n.querySelector('.gr select')||n.querySelector('select'),g=groups(),k=JSON.stringify([g,S.grupo[id]||'']);if(x.dataset.k!==k){x.dataset.k=k;x.replaceChildren(...[['','Nenhum'],...g.map(v=>[v,v]),['+','Novo conjunto...'],...(S.grupo[id]?[[REN,'Renomear '+S.grupo[id]+'...']]:[])].map(([v,t])=>el('option',{value:v,textContent:t})))}x.value=S.grupo[id]||''};
-const rk=id=>S.prio[id]||6;
-// Um conjunto é um bloco: vale a melhor prioridade entre as suas cartas que faltam.
-// Ordem: prioridade; dentro dela, conjuntos primeiro, na ordem em que aparecem na lista; dentro do conjunto, a prioridade de cada carta.
+// Ordem: prioridade; dentro dela, conjuntos primeiro, na ordem em que aparecem na lista (contam primeiro as cartas que faltam).
 const arrange=ids=>{const own=ownSet(),pos=new Map(ids.map((x,i)=>[x,i])),B=new Map();
- for(const miss of [true,false])for(const x of ids){const g=S.grupo[x];if(!g||own.has(x)===miss)continue;const b=B.get(g);if(!b)B.set(g,{p:rk(x),at:pos.get(x),miss});else if(b.miss===miss)b.p=Math.min(b.p,rk(x))}
- const bl=x=>S.grupo[x]?B.get(S.grupo[x]):{p:rk(x),at:0};
- return [...ids].sort((a,b)=>bl(a).p-bl(b).p||!S.grupo[a]-!S.grupo[b]||bl(a).at-bl(b).at||rk(a)-rk(b)||pos.get(a)-pos.get(b))};
+ for(const miss of [true,false])for(const x of ids){const k=gk(x);if(k&&own.has(x)!==miss&&!B.has(k))B.set(k,pos.get(x))}
+ const at=x=>B.get(gk(x))||0;
+ return [...ids].sort((a,b)=>rk(a)-rk(b)||!S.grupo[a]-!S.grupo[b]||at(a)-at(b)||pos.get(a)-pos.get(b))};
 const G=new Map(),Q=new Map();let dragId=null;
 const dnd=(n,id)=>{n.draggable=true;n.addEventListener('dragstart',e=>{if(e.target.closest&&e.target.closest('input,button')){e.preventDefault();return}dragId=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';n.classList.add('drag')});
  n.addEventListener('dragend',()=>{dragId=null;n.classList.remove('drag');marks()})};
@@ -308,15 +317,14 @@ const T=new Map();
 const tile=c=>{if(!T.has(c.id)){const n=el('div',{className:'tc',title:c.nome,tabIndex:0,onclick:()=>detail(c),onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();detail(c)}}},el('span',{textContent:c.nome}),img(c));n.querySelector('img').onload=()=>n.firstChild.hidden=true;n.setAttribute('role','button');n.setAttribute('aria-label',c.nome);dnd(n,c.id);T.set(c.id,n)}return T.get(c.id)};
 function tiers(){
  const own=ownSet(),all=$('#to').checked,byN=$('#tg').value==='n',ord=orderMap();
- const pr=c=>S.prio[c.id]||(own.has(c.id)&&PN[c.nota])||6,gr=c=>S.grupo[c.id]||(own.has(c.id)&&/^A\d$/.test(c.nota)?c.nota:'');
+ const pr=c=>prOf(c,own),gr=c=>grOf(c,own),key=c=>pr(c)+'|'+gr(c);
  const L=C.filter(c=>own.has(c.id)?all&&(c.nota||S.prio[c.id]):true).sort((a,b)=>ord.get(a.id)-ord.get(b.id));
- const GP=new Map();for(const miss of [true,false])L.forEach((c,i)=>{const g=gr(c);if(!g||own.has(c.id)===miss)return;const b=GP.get(g);if(!b)GP.set(g,{p:pr(c),at:i,miss});else if(b.miss===miss)b.p=Math.min(b.p,pr(c))});
+ const GP=new Map();for(const miss of [true,false])L.forEach((c,i)=>{if(gr(c)&&own.has(c.id)!==miss&&!GP.has(key(c)))GP.set(key(c),{at:i,miss})});
  const build=X=>{const R=new Map();
- for(const c of X){const g=byN?'':gr(c),p=byN?PN[c.nota]||6:g?GP.get(g).p:pr(c),k=byN?c.nota||'':p+'|'+g;
-  if(!R.has(k))R.set(k,{p,g,at:g?GP.get(g).at:0,h:byN?c.nota||'Sem nota':g||(p<6?String(p):'Sem nota'),sub:byN?'':g?(p<6?'Prioridade '+p:'Sem nota'):p<6?'Prioridade':'',s:byN?fine(c):0,cs:[]});R.get(k).cs.push(c)}
+ for(const c of X){const g=byN?'':gr(c),p=byN?PN[c.nota]||6:pr(c),k=byN?c.nota||'':key(c);
+  if(!R.has(k))R.set(k,{p,g,k:g?k:'',at:g?GP.get(k).at:0,h:byN?c.nota||'Sem nota':g||(p<6?String(p):'Sem nota'),sub:byN?'':g?(p<6?'Prioridade '+p:'Sem nota'):p<6?'Prioridade':'',s:byN?fine(c):0,cs:[]});R.get(k).cs.push(c)}
  const rows=[...R.values()].sort((a,b)=>byN?a.s-b.s:a.p-b.p||!a.g-!b.g||a.at-b.at);
- for(const x of rows)if(x.g&&x.p<6){const v=x.cs.map(pr).filter(n=>n<6),a=Math.min(...v),z=Math.max(...v);if(v.length&&a!==z)x.sub='Prioridades '+a+' a '+z}
- return rows.map(r=>{const n=el('section',{className:'tier'},el('header',{},el('h3',{className:(r.h.length>3?'long':'')+(/\S{7}/.test(r.h)?' word':'')},r.g?nameBox(r.g):r.h),el('span',{},r.sub,r.sub?el('br'):'',r.cs.length+(r.cs.length===1?' carta':' cartas'))),el('div',{className:'cards'},...r.cs.map(c=>{const t=tile(c);t.classList.toggle('own',own.has(c.id));t.dataset.id=c.id;t.draggable=!byN&&!own.has(c.id);return t})));n.dataset.p=r.p;n.dataset.g=r.g;if(r.g&&GP.get(r.g).miss){n.firstChild.draggable=true;n.firstChild.title='Arraste para mudar a ordem do conjunto'};return n})};
+ return rows.map(r=>{const n=el('section',{className:'tier'},el('header',{},el('h3',{className:(r.h.length>3?'long':'')+(/\S{7}/.test(r.h)?' word':'')},r.g?nameBox(r.g,r.p):r.h),el('span',{},r.sub,r.sub?el('br'):'',r.cs.length+(r.cs.length===1?' carta':' cartas'))),el('div',{className:'cards'},...r.cs.map(c=>{const t=tile(c);t.classList.toggle('own',own.has(c.id));t.dataset.id=c.id;t.draggable=!byN&&!own.has(c.id);return t})));n.dataset.p=r.p;n.dataset.g=r.g;n.dataset.k=r.k;if(r.g&&GP.get(r.k).miss){n.firstChild.draggable=true;n.firstChild.title='Arraste para mudar a ordem do conjunto'};return n})};
  const is4=c=>c.origem==='Series 4',s5=L.filter(c=>!is4(c)),s4=L.filter(is4),extra=[...new Set(s5.map(c=>c.origem||'Outra origem'))].filter(o=>o!=='Series 5');
  const panel=(t,X)=>{const n=el('section',{className:'ser',tabIndex:0},el('h3',{textContent:t+' ('+X.length+')'}),...(X.length?build(X):[el('p',{className:'meta',style:'padding:16px',textContent:'Nenhuma carta.'})]));n.setAttribute('aria-label',t);return n};
  const old=[...$('#rows').children].map(n=>n.scrollTop);
@@ -329,27 +337,28 @@ const clearOver=()=>rowsEl.querySelectorAll('.over,.tc.before,.tc.after,.rb,.ra'
 // Arrastar um conjunto inteiro pelo nome da faixa.
 let dragG=null;
 const endG=()=>{dragG=null;clearOver();rowsEl.querySelectorAll('.moving').forEach(x=>x.classList.remove('moving'))};
-const setSpot=e=>{const t=e.target.closest&&e.target.closest('.tier');if(!t||t.dataset.g===dragG)return null;const b=t.getBoundingClientRect();return{t,after:!!t.dataset.g&&e.clientY>b.top+b.height/2}};
-rowsEl.addEventListener('dragstart',e=>{if(!e.target.matches||!e.target.matches('.tier header'))return;const t=e.target.parentNode;dragG=t.dataset.g;e.dataTransfer.setData('text/plain',dragG);e.dataTransfer.effectAllowed='move';rowsEl.querySelectorAll('.tier').forEach(x=>x.classList.toggle('moving',x.dataset.g===dragG))});
+const setSpot=e=>{const t=e.target.closest&&e.target.closest('.tier');if(!t||t.dataset.k===dragG)return null;const b=t.getBoundingClientRect();return{t,after:!!t.dataset.g&&e.clientY>b.top+b.height/2}};
+rowsEl.addEventListener('dragstart',e=>{if(!e.target.matches||!e.target.matches('.tier header'))return;const t=e.target.parentNode;dragG=t.dataset.k;e.dataTransfer.setData('text/plain',dragG);e.dataTransfer.effectAllowed='move';rowsEl.querySelectorAll('.tier').forEach(x=>x.classList.toggle('moving',x.dataset.k===dragG))});
 rowsEl.addEventListener('dragover',e=>{if(!dragG)return;clearOver();const w=setSpot(e);if(!w)return;e.preventDefault();e.dataTransfer.dropEffect='move';w.t.classList.add(w.after?'ra':'rb');if(!w.t.dataset.g)w.t.classList.add('over')});
 rowsEl.addEventListener('dragend',endG);
 rowsEl.addEventListener('drop',e=>{if(!dragG)return;const w=setSpot(e),g=dragG;if(w)e.preventDefault();endG();if(w)moveSet(g,w.t,w.after)});
-const moveSet=(g,t,after)=>{const own=ownSet(),p=+t.dataset.p,h=t.dataset.g,mem=C.filter(c=>S.grupo[c.id]===g&&!own.has(c.id)).map(c=>c.id),cur=Math.min(...mem.map(rk)),of=x=>S.fila.filter(i=>S.grupo[i]===x);
+const moveSet=(k,t,after)=>{const own=ownSet(),p=+t.dataset.p,h=t.dataset.k,mem=C.filter(c=>gk(c.id)===k&&!own.has(c.id)).map(c=>c.id),cur=rk(mem[0]),g=S.grupo[mem[0]],ms=new Set(mem),of=x=>S.fila.filter(i=>!ms.has(i)&&gk(i)===x);
+ const join=p!==cur&&C.some(c=>!own.has(c.id)&&gk(c.id)===p+'|'+g);
  // Conjunto de referência: o da faixa ou, numa faixa de prioridade, o último conjunto dessa prioridade.
- const prev=[];for(let x=t.previousElementSibling;x&&x.dataset.p===t.dataset.p;x=x.previousElementSibling)if(x.dataset.g&&x.dataset.g!==g)prev.push(x.dataset.g);
+ const prev=[];for(let x=t.previousElementSibling;x&&x.dataset.p===t.dataset.p;x=x.previousElementSibling)if(x.dataset.k&&x.dataset.k!==k)prev.push(x.dataset.k);
  let L=h?(after?h:null):prev[0]||null,R=h&&!after?h:null;
- change(()=>{for(const i of mem){const v=p===6?6:cur===6?p:rk(i)<6?Math.max(1,Math.min(5,rk(i)+p-cur)):6;if(v<6)S.prio[i]=v;else delete S.prio[i]}
-  let blk=of(g);
+ change(()=>{let blk=S.fila.filter(i=>ms.has(i));
   if(!blk.length&&R&&of(R).length){const om=orderMap();blk=[...mem].sort((a,b)=>om.get(a)-om.get(b))}
-  if(blk.length){const f=S.fila.filter(i=>!blk.includes(i));let at=-1;
+  for(const i of mem)if(p<6)S.prio[i]=p;else delete S.prio[i];
+  if(blk.length){const f=S.fila.filter(i=>!ms.has(i));let at=-1;
    if(L&&!of(L).length)L=prev.find(x=>of(x).length)||null;
    if(L)at=f.indexOf(of(L).pop())+1;else if(R&&of(R).length)at=f.indexOf(of(R)[0]);
    else if(!h){const q=[...t.querySelectorAll('.tc')].map(x=>f.indexOf(x.dataset.id)).filter(k=>k>-1);if(q.length)at=Math.min(...q)}
    if(at>-1){f.splice(at,0,...blk);S.fila=f}}
-  else if(L&&!of(L).length||R){const all=outside(),mine=all.filter(i=>S.grupo[i]===g),o=all.filter(i=>S.grupo[i]!==g),z=o.map((i,k)=>S.grupo[i]===(L||R)&&!own.has(i)?k:-1).filter(k=>k>-1);
+  else if(L&&!of(L).length||R){const all=outside(),mine=all.filter(i=>ms.has(i)),o=all.filter(i=>!ms.has(i)),z=o.map((i,n)=>gk(i)===(L||R)&&!own.has(i)?n:-1).filter(n=>n>-1);
    if(z.length){o.splice(L?z[z.length-1]+1:z[0],0,...mine);S.ordem=o}}});
  if(hist[hist.length-1]===JSON.stringify(S)){hist.pop();$('#undo').disabled=!hist.length;return}
- const q=of(g);say('Conjunto '+g+': '+(p!==cur?(p<6?'prioridade '+p:'sem prioridade')+', ':'')+(q.length?'a partir da posição '+(S.fila.indexOf(q[0])+1)+' na fila':'nova ordem salva'))};
+ const q=S.fila.findIndex(i=>ms.has(i));say('Conjunto '+g+': '+(p!==cur?pn(p)+', ':'')+(join?'juntou-se ao que já existia nela, ':'')+(q>-1?'a partir da posição '+(q+1)+' na fila':'nova ordem salva'))};
 // Quantas cartas da faixa ficam antes do ponteiro; sobre o nome da faixa, vai para o fim.
 const spot=(t,e)=>{const n=[...t.querySelectorAll('.tc')];if(e.target.closest('header'))return{n,i:n.length};
  return{n,i:n.filter(x=>{const b=x.getBoundingClientRect();return b.bottom<=e.clientY||(b.top<=e.clientY&&b.left+b.width/2<e.clientX)}).length}};
@@ -359,9 +368,8 @@ rowsEl.addEventListener('dragleave',e=>{if(!rowsEl.contains(e.relatedTarget))cle
 rowsEl.addEventListener('dragend',clearOver);
 rowsEl.addEventListener('drop',e=>{const t=tierAt(e);if(!t)return;e.preventDefault();const id=dragId,p=+t.dataset.p,g=t.dataset.g,c=M.get(id),{n,i}=spot(t,e);dragId=null;clearOver();T.get(id).classList.remove('drag');
  const own=ownSet(),ok=x=>x!==id&&!own.has(x),ids=n.map(x=>x.dataset.id),A=ids.slice(0,i).filter(ok),L=A[A.length-1],R=ids.slice(i).find(ok),was=S.fila.indexOf(id),p0=rk(id),g0=S.grupo[id]||'';
- // Num conjunto, a ordem interna segue a prioridade: a carta só muda de prioridade se o lugar escolhido exigir.
- let v=g&&g===g0?p0:p;if(g){if(L)v=Math.max(v,rk(L));if(R)v=Math.min(v,rk(R))}
- change(()=>{if(v<6)S.prio[id]=v;else delete S.prio[id];setG(id,g);
+ const v=p;
+ change(()=>{setK(id,v,g);
   const q=x=>x?S.fila.indexOf(x):-1;
   if(was>-1){const k=[...A].reverse().find(x=>q(x)>-1);if(k)place(id,q(k)+1);else if(q(R)>-1)place(id,q(R))}
   else if(q(R)>-1)place(id,q(L)>-1?q(L)+1:q(R));
