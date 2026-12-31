@@ -23,3 +23,7 @@ python build.py
 | `build.py` | Junta tudo em `Ranking de cartas.html` |
 
 Projeto de fã, sem vínculo com a Marvel, a Second Dinner ou o Marvel Snap Zone.
+
+## Licença
+
+O código está sob a [licença MIT](LICENSE). Os nomes, textos e imagens das cartas pertencem aos respectivos donos e não são cobertos por ela.
