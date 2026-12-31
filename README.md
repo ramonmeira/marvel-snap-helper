@@ -5,7 +5,7 @@ Catálogo pessoal de cartas do Marvel Snap para planejar a ordem de aquisição 
 
 ## Usar
 
-Abra `Ranking de cartas.html` no navegador. A fila fica salva no próprio navegador (`localStorage`), não neste repositório; use a exportação da página para fazer backup.
+Abra `Ranking de cartas.html` no navegador. A fila fica salva no próprio navegador (`localStorage`), não neste repositório; use o botão "Salvar backup" para guardar uma cópia.
 
 ## Alterar
 
