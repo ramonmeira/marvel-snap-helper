@@ -1,26 +1,22 @@
 # Marvel Snap Helper
 
 Catálogo pessoal de cartas do Marvel Snap para planejar a ordem de aquisição das que faltam.
-É uma única página HTML, sem servidor nem dependências. As imagens das cartas são carregadas do Marvel Snap Zone.
+É uma página HTML com um arquivo de dados ao lado, sem servidor, build nem dependências. As imagens das cartas são carregadas do Marvel Snap Zone.
 
 ## Usar
 
-Abra `Ranking de cartas.html` no navegador. A fila fica salva no próprio navegador (`localStorage`), não neste repositório; use o botão "Salvar backup" para guardar uma cópia.
+Baixe a pasta inteira e abra `index.html` no navegador. `index.html` e `cartas.js` precisam ficar na mesma pasta.
+
+A fila fica salva no próprio navegador (`localStorage`), não neste repositório; use o botão "Salvar backup" para guardar uma cópia.
 
 ## Alterar
 
-Edite `src/pagina.html` ou os arquivos em `dados/`, nunca a página gerada, e rode (Python 3, só biblioteca padrão):
-
-```
-python build.py
-```
+Edite o arquivo, salve e recarregue a página.
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| `src/pagina.html` | HTML, CSS e JavaScript da página |
-| `dados/cartas.json` | Cartas e coleção em 27/12/2026 |
-| `dados/notas.json` | Notas iniciais (1, 2, 3, A a F, A1, A2...) vindas da planilha |
-| `build.py` | Junta tudo em `Ranking de cartas.html` |
+| `index.html` | HTML, CSS e JavaScript da página |
+| `cartas.js` | Cartas (uma por linha), coleção em 27/12/2026 e notas da planilha |
 
 Projeto de fã, sem vínculo com a Marvel, a Second Dinner ou o Marvel Snap Zone.
 

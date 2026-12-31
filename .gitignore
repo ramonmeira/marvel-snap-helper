@@ -3,5 +3,4 @@ fila-marvel-snap*.json
 # Arquivo do jogo
 CollectionState.json
 
-__pycache__/
 .obsidian/

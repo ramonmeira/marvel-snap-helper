@@ -170,11 +170,12 @@ body[data-tab=queue] #pool,body[data-tab=pool] #queue{display:none}
 <p class="meta">O arquivo é só lido, dentro desta página. Nada é enviado para a internet.</p>
 <div id="rep" role="status" hidden></div></dialog>
 <div id="msg" role="status"></div>
-<script type="application/json" id="data">__DATA__</script>
+<script src="cartas.js"></script>
 <script>
 (()=>{
 const $=s=>document.querySelector(s),KEY='snap-fila-v1';
-const C=JSON.parse($('#data').textContent),M=new Map(C.map(c=>[c.id,c]));
+if(!Array.isArray(window.CARTAS)){document.body.replaceChildren(Object.assign(document.createElement('p'),{id:'semdados',textContent:'Não foi possível ler as cartas. O arquivo cartas.js precisa estar na mesma pasta desta página e sem erros de digitação.'}));return}
+const C=window.CARTAS,M=new Map(C.map(c=>[c.id,c]));
 const ORI=[...new Set(C.map(c=>c.origem||'Outra'))].sort();
 const BASE=new Set(C.filter(c=>c.tem).map(c=>c.id));
 const NOTAS=['1','2','3','A','A1','A2','A3','B','C','D','E','F'],PN={1:1,2:1,3:1,A:1,A1:2,A2:2,A3:2,B:3,C:3,D:4,E:5,F:5};
