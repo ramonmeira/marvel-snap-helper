@@ -1,0 +1,7 @@
+# Backup da fila exportado pela página (dados pessoais)
+fila-marvel-snap*.json
+# Arquivo do jogo
+CollectionState.json
+
+__pycache__/
+.obsidian/
